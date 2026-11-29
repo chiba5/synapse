@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Brain } from 'lucide-react';
 
@@ -13,11 +14,17 @@ const links = [
   { href: '/archive', label: 'アーカイブ' },
 ];
 
-// 時間の記録は本人（TIMELOG_OWNER_EMAIL）にだけ出す。判定はサーバー側の layout で行う
+// 時間の記録は本人（TIMELOG_OWNER_EMAIL）にだけ出す。判定は API に聞く（layout で判定すると 404 ページまで動的になりビルドが落ちる）
 const timelogLink = { href: '/timelog', label: '時間' };
 
-export default function Nav({ showTimelog = false }: { showTimelog?: boolean }) {
+export default function Nav() {
   const pathname = usePathname();
+  const [showTimelog, setShowTimelog] = useState(false);
+  useEffect(() => {
+    fetch('/api/timelog?check=1')
+      .then((res) => setShowTimelog(res.ok))
+      .catch(() => {});
+  }, []);
   const items = showTimelog ? [...links, timelogLink] : links;
   return (
     <nav className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-sm px-4 h-12 flex items-center gap-1">

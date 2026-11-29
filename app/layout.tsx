@@ -3,7 +3,6 @@ export const runtime = 'edge';
 import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import Nav from './_components/Nav';
-import { isTimelogViewer } from '@/lib/timelog-auth';
 import { Toaster } from '@/components/ui/sonner';
 import './globals.css';
 
@@ -28,12 +27,11 @@ export const viewport: Viewport = {
   themeColor: '#18181b',
 };
 
-export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const showTimelog = await isTimelogViewer().catch(() => false);
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ja" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-background text-foreground">
-        <Nav showTimelog={showTimelog} />
+        <Nav />
         {children}
         <Toaster />
       </body>

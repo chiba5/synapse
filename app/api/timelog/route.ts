@@ -9,8 +9,10 @@ export const runtime = 'edge';
 const notFound = () => Response.json({ error: 'Not found' }, { status: 404 });
 
 // 本人以外には存在ごと隠す（404）
-export async function GET() {
+export async function GET(req: Request) {
   if (!(await isTimelogViewer())) return notFound();
+  // ナビが「本人かどうか」だけを聞く時は DB を読まない
+  if (new URL(req.url).searchParams.has('check')) return Response.json({ ok: true });
   try {
     return Response.json({ data: await listTimelogDays() });
   } catch (e) {

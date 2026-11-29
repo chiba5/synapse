@@ -46,7 +46,8 @@
 - **DB**: `timelog_days`（day DATE PK・table_md・summary_md・diagnosis_html・created/updated_at）。RLS 有効・ポリシー無し（service role だけが触る）。マイグレ `20261126000000_timelog.sql`
 - **入れ口**: `POST /api/timelog`（`checkServiceToken` = `X-Agent-Token`）。day で upsert し、**送られた列だけ更新**（診断を後から足しても表は消えない）。middleware は `POST /api/timelog` だけ JWT 検証を素通し（`/api/*` は CF Access のエッジでは素通しで、認証は middleware が担う）
 - **閲覧**: `GET /api/timelog`・`GET /api/timelog/[day]`・`/timelog`・`/timelog/[day]`。本人判定は `lib/timelog-auth.ts` の `isTimelogViewer()` で **CF Access の JWT を自分で検証**してメールを取り、`TIMELOG_OWNER_EMAIL`（環境変数・未設定なら誰も見られない）と比べる。`x-user-email` ヘッダーはクライアントが付けられるので本人判定に使わない
-- **導線**: `layout.tsx` が判定して `Nav` に `showTimelog` を渡す・ホームのカードも本人だけ
+- **導線**: `Nav` が `GET /api/timelog?check=1` で本人か聞いて出す・ホームのカードはサーバーで判定。**root layout を async にして判定しない**（`/_not-found` が動的になり next-on-pages が失敗する。`not-found.tsx` に edge を書いても直らなかった。2026-11-30）
+- **公開の確認**: `POST` の状態コードでなく GitHub の check run「Cloudflare Pages」が success かで見る（Windows では next-on-pages を回せず、ローカルの `next build` では検出できない）
 - **表示**: 表とまとめは `react-markdown` + `remark-gfm`（**クライアントコンポーネント必須**：サーバーで読むと `useState is not exported` でビルドが落ちる）。診断 HTML は `<iframe srcDoc sandbox="">`（スクリプト・同一オリジン扱いを止める）
 - **純粋ロジック**: `lib/timelog.ts`（本人判定・day 検証・payload 検証・見出し/合計時間の抽出）を vitest（`lib/timelog.test.ts`・17 tests）
 - **送り手**: `~/work/life/time-log/push_synapse.py`（`daytable.py` の最後から呼ぶ・失敗しても表づくりは止めない）。鍵は synapse-agent と同じ置き場（`scripts/synapse-agent/` の環境ファイルの `AGENT_TOKEN`）を実行時に読む。送り先は `TIMELOG_SYNAPSE_URL` > `SYNAPSE_URL`（localhost なら無視）> 本番。ログ `time-log/logs/push_synapse.log`
