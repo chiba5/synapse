@@ -1,0 +1,67 @@
+import { describe, it, expect } from 'vitest';
+import { parseDigestPayload, parseEvent, mergeState, cutoffDay, staleMediaKeys, MEDIA_KEY_RE } from './digest';
+
+describe('parseDigestPayload', () => {
+  it('keeps only valid marks', () => {
+    const r = parseDigestPayload({
+      day: '2026-11-30',
+      html: '<html></html>',
+      saved: { '2026-11-30/12': { cat: '3' }, bad: { cat: '9' }, 'x y': { cat: '1' } },
+      trial: { '2026-11-30/12': 'inbox', '2026-11-29/3': 'weird' },
+    });
+    expect(r.ok && r.value.saved).toEqual({ '2026-11-30/12': { cat: '3' } });
+    expect(r.ok && r.value.trial).toEqual({ '2026-11-30/12': 'inbox' });
+  });
+  it('rejects a bad day or missing html', () => {
+    expect(parseDigestPayload({ day: '11/30', html: 'x' }).ok).toBe(false);
+    expect(parseDigestPayload({ day: '2026-11-30', html: '' }).ok).toBe(false);
+  });
+});
+
+describe('parseEvent', () => {
+  it('accepts the three button kinds', () => {
+    expect(parseEvent('save', { key: '2026-11-30/1', cat: null }).ok).toBe(true);
+    expect(parseEvent('save', { key: '2026-11-30/1', cat: '0' }).ok).toBe(true);
+    expect(parseEvent('trial', { key: '2026-11-30/1', on: true }).ok).toBe(true);
+    const s = parseEvent('brief_seen', { day: '2026-11-30', ids: ['#s1', 3, ''], max: 4, of: 20 });
+    expect(s.ok && s.value.body).toEqual({ day: '2026-11-30', ids: ['#s1'], max: 4, of: 20 });
+  });
+  it('rejects bad input', () => {
+    expect(parseEvent('save', { key: '2026-11-30/1', cat: '7' }).ok).toBe(false);
+    expect(parseEvent('trial', { key: '2026-11-30/1', on: 'yes' }).ok).toBe(false);
+    expect(parseEvent('talk', { key: 'a' }).ok).toBe(false);
+  });
+});
+
+describe('mergeState', () => {
+  it('newer snapshot wins and pending presses are layered on top', () => {
+    const st = mergeState(
+      [
+        { saved: { a: { cat: '3' } }, trial: { t: 'done' } },
+        { saved: { a: { cat: '1' }, b: { cat: '2' } }, trial: {} },
+      ],
+      [
+        { kind: 'save', body: { key: 'b', cat: null } },
+        { kind: 'save', body: { key: 'c', cat: '0' } },
+        { kind: 'trial', body: { key: 'u', on: true } },
+        { kind: 'trial', body: { key: 't', on: false } },
+      ],
+    );
+    expect(st.saved).toEqual({ a: { cat: '3' }, c: { cat: '0' } });
+    expect(st.trial).toEqual({ t: 'done', u: 'inbox' });
+  });
+});
+
+describe('media retention', () => {
+  it('keeps the last 7 days', () => {
+    expect(cutoffDay('2026-12-01')).toBe('2026-11-25');
+    expect(
+      staleMediaKeys(['digest/2026-11-24/m/a.mp4', 'digest/2026-11-25/m/b.mp4', 'other/x'], '2026-11-25'),
+    ).toEqual(['digest/2026-11-24/m/a.mp4']);
+  });
+  it('accepts only digest media keys', () => {
+    expect(MEDIA_KEY_RE.test('digest/2026-11-30/m/166-v0.mp4')).toBe(true);
+    expect(MEDIA_KEY_RE.test('digest/2026-11-30/m/../x')).toBe(false);
+    expect(MEDIA_KEY_RE.test('chat/x.png')).toBe(false);
+  });
+});

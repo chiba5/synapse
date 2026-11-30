@@ -15,6 +15,10 @@ export async function middleware(req: NextRequest) {
   if (req.method === 'POST' && req.nextUrl.pathname === '/api/timelog') {
     return NextResponse.next();
   }
+  // Digest の PC 側（synapse_sync.py）も agent token 認証。各ハンドラで X-Agent-Token を確かめる
+  if (req.nextUrl.pathname === '/api/digest/agent' || req.nextUrl.pathname.startsWith('/api/digest/agent/')) {
+    return NextResponse.next();
+  }
 
   // CF Access adds the JWT as a header for navigation requests, but for
   // AJAX/fetch requests it may only set the CF_Authorization cookie instead.

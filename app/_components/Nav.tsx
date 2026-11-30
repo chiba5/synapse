@@ -6,7 +6,10 @@ import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Brain } from 'lucide-react';
 
-const links = [{ href: '/timelog', label: '時間' }];
+const links = [
+  { href: '/digest', label: 'Digest' },
+  { href: '/timelog', label: '時間' },
+];
 
 // 本人（TIMELOG_OWNER_EMAIL）にだけ出す。判定は API に聞く
 // （root layout で判定すると 404 ページまで動的になり next-on-pages のビルドが落ちる）
@@ -26,7 +29,7 @@ export default function Nav() {
         <span className="text-sm font-semibold tracking-tight">Synapse</span>
       </Link>
       {links.map(({ href, label }) => (
-        <Link
+        <a
           key={href}
           href={href}
           className={cn(
@@ -37,7 +40,7 @@ export default function Nav() {
           )}
         >
           {label}
-        </Link>
+        </a>
       ))}
     </nav>
   );

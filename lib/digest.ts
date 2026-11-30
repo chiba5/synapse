@@ -1,0 +1,112 @@
+// Digest（retool の朝のブリーフ）を Synapse で見るための純粋関数（2026-11-30）
+// 送り手は ~/work/retool/digest/synapse_sync.py。HTML は PC で作ったものをそのまま置き、
+// ボタンの記録は digest_events に貯めて PC が取り込む（PC の x_server へ同じ形で送り直す）
+
+export const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const KEY_RE = /^[\w\-\/]{1,80}$/;
+const CATS = new Set(['0', '1', '2', '3', '4']);
+export const MEDIA_KEY_RE = /^digest\/\d{4}-\d{2}-\d{2}\/m\/[\w.\-]{1,80}$/;
+export const KEEP_DAYS = 7;
+const MAX_HTML = 2_000_000;
+
+export type Saved = Record<string, { cat: string }>;
+export type Trial = Record<string, string>;
+export type DigestPayload = { day: string; html: string; saved: Saved; trial: Trial };
+export type EventKind = 'save' | 'trial' | 'brief_seen';
+export type DigestEvent = { kind: EventKind; body: Record<string, unknown> };
+
+type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+function cleanSaved(v: unknown): Saved {
+  const out: Saved = {};
+  if (!isObj(v)) return out;
+  for (const [k, x] of Object.entries(v)) {
+    if (KEY_RE.test(k) && isObj(x) && typeof x.cat === 'string' && CATS.has(x.cat)) out[k] = { cat: x.cat };
+  }
+  return out;
+}
+
+function cleanTrial(v: unknown): Trial {
+  const out: Trial = {};
+  if (!isObj(v)) return out;
+  for (const [k, x] of Object.entries(v)) {
+    if (KEY_RE.test(k) && (x === 'inbox' || x === 'done')) out[k] = x;
+  }
+  return out;
+}
+
+export function parseDigestPayload(v: unknown): Result<DigestPayload> {
+  if (!isObj(v)) return { ok: false, error: 'body must be an object' };
+  if (typeof v.day !== 'string' || !DAY_RE.test(v.day)) return { ok: false, error: 'day must be YYYY-MM-DD' };
+  if (typeof v.html !== 'string' || !v.html) return { ok: false, error: 'html is required' };
+  if (v.html.length > MAX_HTML) return { ok: false, error: 'html too large' };
+  return { ok: true, value: { day: v.day, html: v.html, saved: cleanSaved(v.saved), trial: cleanTrial(v.trial) } };
+}
+
+/** ページのボタンから来た 1 件を、x_server の受け口と同じ形に揃える。 */
+export function parseEvent(kind: string, v: unknown): Result<DigestEvent> {
+  if (!isObj(v)) return { ok: false, error: 'body must be an object' };
+  if (kind === 'save') {
+    if (typeof v.key !== 'string' || !KEY_RE.test(v.key)) return { ok: false, error: 'bad key' };
+    if (v.cat !== null && !(typeof v.cat === 'string' && CATS.has(v.cat))) return { ok: false, error: 'bad cat' };
+    return { ok: true, value: { kind, body: { key: v.key, cat: v.cat } } };
+  }
+  if (kind === 'trial') {
+    if (typeof v.key !== 'string' || !KEY_RE.test(v.key)) return { ok: false, error: 'bad key' };
+    if (typeof v.on !== 'boolean') return { ok: false, error: 'bad on' };
+    return { ok: true, value: { kind, body: { key: v.key, on: v.on } } };
+  }
+  if (kind === 'brief_seen') {
+    if (typeof v.day !== 'string' || !DAY_RE.test(v.day) || !Array.isArray(v.ids)) return { ok: false, error: 'bad seen' };
+    const ids = v.ids.filter((i): i is string => typeof i === 'string' && i.length > 0 && i.length <= 60).slice(0, 200);
+    const int = (x: unknown) => (Number.isInteger(x) ? (x as number) : 0);
+    return { ok: true, value: { kind, body: { day: v.day, ids, max: int(v.max), of: int(v.of) } } };
+  }
+  return { ok: false, error: 'unknown kind' };
+}
+
+/**
+ * ページに出す今の印。PC が上げた写し（新しい日が勝つ）に、PC がまだ取り込んでいない押下を順に重ねる。
+ * 取り込み済みの押下は、その後に上げた写しに入っている。
+ */
+export function mergeState(
+  snapshotsNewestFirst: { saved: unknown; trial: unknown }[],
+  pending: DigestEvent[],
+): { saved: Saved; trial: Trial } {
+  const saved: Saved = {};
+  const trial: Trial = {};
+  for (const s of [...snapshotsNewestFirst].reverse()) {
+    Object.assign(saved, cleanSaved(s.saved));
+    Object.assign(trial, cleanTrial(s.trial));
+  }
+  for (const e of pending) {
+    const key = e.body.key as string;
+    if (e.kind === 'save') {
+      if (e.body.cat === null) delete saved[key];
+      else saved[key] = { cat: e.body.cat as string };
+    } else if (e.kind === 'trial') {
+      if (trial[key] === 'done') continue; // 試し終えた物は x_server でも戻さない
+      if (e.body.on) trial[key] = 'inbox';
+      else delete trial[key];
+    }
+  }
+  return { saved, trial };
+}
+
+/** 残す最古の日（これより前の日の動画と HTML を消す）。 */
+export function cutoffDay(today: string, keep = KEEP_DAYS): string {
+  const d = new Date(today + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - (keep - 1));
+  return d.toISOString().slice(0, 10);
+}
+
+/** R2 のキーのうち、cutoff より前の日の物。 */
+export function staleMediaKeys(keys: string[], cutoff: string): string[] {
+  return keys.filter((k) => {
+    const m = /^digest\/(\d{4}-\d{2}-\d{2})\//.exec(k);
+    return !!m && m[1] < cutoff;
+  });
+}
