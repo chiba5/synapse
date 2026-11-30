@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 
-export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico|api/ingest|api/jobs).*)'] };
+export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
 
 export async function middleware(req: NextRequest) {
   if (process.env.NODE_ENV === 'development') {
@@ -11,11 +11,6 @@ export async function middleware(req: NextRequest) {
     return res;
   }
 
-  // ローカル agent 専用 API: CF Access JWT ではなく独自 token 認証に委ねる
-  const url = req.url ?? '';
-  if (url.includes('/api/ingest') || url.includes('/api/jobs')) {
-    return NextResponse.next();
-  }
   // time-log の受け取り（POST だけ）も agent token 認証。GET は下の JWT 検証を通す
   if (req.method === 'POST' && req.nextUrl.pathname === '/api/timelog') {
     return NextResponse.next();

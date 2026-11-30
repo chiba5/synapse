@@ -53,3 +53,13 @@
 - **送り手**: `~/work/life/time-log/push_synapse.py`（`daytable.py` の最後から呼ぶ・失敗しても表づくりは止めない）。鍵は synapse-agent と同じ置き場（`scripts/synapse-agent/` の環境ファイルの `AGENT_TOKEN`）を実行時に読む。送り先は `TIMELOG_SYNAPSE_URL` > `SYNAPSE_URL`（localhost なら無視）> 本番。ログ `time-log/logs/push_synapse.log`
 - **本番に要るもの**: Supabase にマイグレ適用・CF Pages に `TIMELOG_OWNER_EMAIL` 追加・push
 - **既知**: `eslint.config.mjs` が eslint-config-next 15 と合わず `npm run lint` が起動しない（以前から）。今回は FlatCompat の一時設定で変更ファイルだけ検査した
+
+---
+
+### 作り変え：本人が見る入れ物に絞る（2026-11-30）
+
+本人「synapseは作り変えるのでtime-logとDigestだけ残して」「Morningはいらない」（11/30）。Digest は retool の朝のブリーフ（`~/work/retool/night/briefing.py`）を指す。
+
+- **外した**：Chat・Morning・日報・ノート・アーカイブの画面と API、`/api/ingest`・`/api/jobs`、それ専用の lib と部品。**DB の表とデータは消していない**（Supabase に残る。戻すなら git の d83bddd 以前から）
+- ホームとナビは本人だけ（他の人には 404・ナビも出さない）。齋藤蓮はこれで何も見えなくなる
+- `scripts/synapse-agent/` は触っていない（collect は 11/14 から止まっている。archive-chat のタスクは DB を直接読むので動く）

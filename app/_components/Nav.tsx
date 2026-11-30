@@ -6,33 +6,26 @@ import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Brain } from 'lucide-react';
 
-const links = [
-  { href: '/chat', label: 'Chat' },
-  { href: '/morning', label: 'Morning' },
-  { href: '/daily-reports', label: '日報' },
-  { href: '/notes', label: 'ノート' },
-  { href: '/archive', label: 'アーカイブ' },
-];
+const links = [{ href: '/timelog', label: '時間' }];
 
-// 時間の記録は本人（TIMELOG_OWNER_EMAIL）にだけ出す。判定は API に聞く（layout で判定すると 404 ページまで動的になりビルドが落ちる）
-const timelogLink = { href: '/timelog', label: '時間' };
-
+// 本人（TIMELOG_OWNER_EMAIL）にだけ出す。判定は API に聞く
+// （root layout で判定すると 404 ページまで動的になり next-on-pages のビルドが落ちる）
 export default function Nav() {
   const pathname = usePathname();
-  const [showTimelog, setShowTimelog] = useState(false);
+  const [show, setShow] = useState(false);
   useEffect(() => {
     fetch('/api/timelog?check=1')
-      .then((res) => setShowTimelog(res.ok))
+      .then((res) => setShow(res.ok))
       .catch(() => {});
   }, []);
-  const items = showTimelog ? [...links, timelogLink] : links;
+  if (!show) return null;
   return (
     <nav className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-sm px-4 h-12 flex items-center gap-1">
       <Link href="/" className="flex items-center gap-1.5 mr-4">
         <Brain className="h-4 w-4 text-primary" />
         <span className="text-sm font-semibold tracking-tight">Synapse</span>
       </Link>
-      {items.map(({ href, label }) => (
+      {links.map(({ href, label }) => (
         <Link
           key={href}
           href={href}
