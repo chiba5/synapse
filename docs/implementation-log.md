@@ -63,3 +63,14 @@
 - **外した**：Chat・Morning・日報・ノート・アーカイブの画面と API、`/api/ingest`・`/api/jobs`、それ専用の lib と部品。**DB の表とデータは消していない**（Supabase に残る。戻すなら git の d83bddd 以前から）
 - ホームとナビは本人だけ（他の人には 404・ナビも出さない）。齋藤蓮はこれで何も見えなくなる
 - `scripts/synapse-agent/` は触っていない（collect は 11/14 から止まっている。archive-chat のタスクは DB を直接読むので動く）
+
+### Digest：朝のブリーフを /digest で見る（2026-11-30）
+
+本人が A 案を選んだ（PC が上げ、どこからでも見られる形。B 案の Tailscale のページを開くだけは不採用）。
+
+- **流れ**：`~/work/retool/digest/synapse_sync.py` が 30 分ごと（タスク `retool-digest-synapse`・登録は同じフォルダの `register-sync.ps1`）に ①記録の取り込み ②直近 2 日の `brief.html` のうち中身が変わった日を上げる
+- **HTML**：PC の brief.html をそのまま `digest_days.html` に置き、`/digest/<日>` が素のまま返す（Synapse のナビは付かない）。PC が上げる時に動画・画像の参照を R2 の公開 URL に、`'/api/…'` を `'/api/digest/…'` に書き換える
+- **動画**：`PUT /api/digest/agent/media?key=digest/<日>/m/<名前>` で `FILES_BUCKET`（R2 `synapse-files`）へ。公開 URL（r2.dev）なので URL を知っていれば誰でも開ける（中身は X で公開済みの動画）。7 日より前の分は上げる時に Synapse 側で消す
+- **ボタン**：保存・興味なし・試す・見た所までは `digest_events` に貯め、PC が x_server（127.0.0.1:8790）の同じ受け口へ古い順に送り直して `pulled_at` を入れる。x_server が止まっていれば次の回に回す。ページの初期表示は「上げた時点の写し＋未取り込みの押下」（`mergeState`）
+- **認証**：`/api/digest/agent*` は middleware を素通しにし、各ハンドラで X-Agent-Token（time-log と同じ AGENT_TOKEN）。それ以外は本人だけ（他は 404）
+- **確認済み（11/30）**：11/30・11/29 を上げた（素材 33＋25 件）、本番で動画 16 本が読み込めた、ページの「見た所まで」が PC の `brief-seen.json` に入った。保存・試すは本物の記録が変わるので本番では押していない（単体テストのみ）
