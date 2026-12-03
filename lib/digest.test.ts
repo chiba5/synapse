@@ -1,5 +1,22 @@
 import { describe, it, expect } from 'vitest';
-import { parseDigestPayload, parseEvent, mergeState, cutoffDay, staleMediaKeys, MEDIA_KEY_RE, INBOX_DAY, retentionCutoff, todayJst } from './digest';
+import { parseDigestPayload, parseEvent, mergeState, cutoffDay, staleMediaKeys, MEDIA_KEY_RE, INBOX_DAY, retentionCutoff, todayJst, inboxIsFresh } from './digest';
+
+describe('inboxIsFresh', () => {
+  const page = '<body data-made="2026-12-04T07:30" data-for="2026-12-04">';
+  const at = (s: string) => Date.parse(s + '+09:00');
+  it('作って 3 時間以内で、それより新しい日のブリーフが無ければ入口を出す', () => {
+    expect(inboxIsFresh(page, '2026-12-04', at('2026-12-04T09:00:00'))).toBe(true);
+  });
+  it('作り直しが止まって 3 時間を過ぎたら最新の日へ回す', () => {
+    expect(inboxIsFresh(page, '2026-12-04', at('2026-12-04T10:31:00'))).toBe(false);
+  });
+  it('入口より新しい日のブリーフが届いていたら最新の日へ回す', () => {
+    expect(inboxIsFresh(page, '2026-12-05', at('2026-12-04T09:00:00'))).toBe(false);
+  });
+  it('作成時刻の無い古い形の入口は使わない', () => {
+    expect(inboxIsFresh('<body data-day="">', '2026-12-04')).toBe(false);
+  });
+});
 
 describe('parseDigestPayload', () => {
   it('keeps only valid marks', () => {

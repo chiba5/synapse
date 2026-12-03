@@ -113,6 +113,19 @@ export function retentionCutoff(day: string, today: string, keep = KEEP_DAYS): s
   return cutoffDay(day === INBOX_DAY ? today : day, keep);
 }
 
+/**
+ * 入口（inbox）がまだ使えるか。PC は 30 分ごとに作り直すので、作成時刻（data-made・JST）が maxHours より古いか、
+ * 入口が作られた日（data-for）より新しい日のブリーフが届いていれば、古い入口を出し続けずに最新の日へ回す。
+ */
+export function inboxIsFresh(html: string, latestDay: string | null, now = Date.now(), maxHours = 3): boolean {
+  const made = /data-made="(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})"/.exec(html);
+  if (!made) return false;
+  const t = Date.parse(made[1] + ':00+09:00');
+  if (!Number.isFinite(t) || now - t > maxHours * 3600e3) return false;
+  const forDay = /data-for="(\d{4}-\d{2}-\d{2})"/.exec(html)?.[1] ?? made[1].slice(0, 10);
+  return !latestDay || latestDay <= forDay;
+}
+
 /** 日本時間の今日。 */
 export function todayJst(now = Date.now()): string {
   return new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
