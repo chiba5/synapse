@@ -4,7 +4,7 @@ config({ override: true });
 const mode = process.argv.find(a => a.startsWith('--mode='))?.split('=')[1];
 
 if (!mode) {
-  console.error('Usage: tsx index.ts --mode=collect|poll-jobs');
+  console.error('Usage: tsx index.ts --mode=collect|poll-jobs|archive-chat');
   process.exit(1);
 }
 
