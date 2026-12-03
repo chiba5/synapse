@@ -131,7 +131,10 @@ function collectTopicDigest(topic: { name: string; accounts: string[]; keywords:
     `結果を日本語で 3〜5 個の箇条書きダイジェストにまとめ、ダイジェスト本文のみ出力してください` +
     `（前置き・後書き・JSON 不要）。該当が無ければ "NONE" とだけ出力してください。`;
 
-  const result = spawnSync('claude', ['-p', prompt], {
+  // プロンプトは stdin で渡す。shell: true の引数は引用されずに繋がるので、
+  // 引数に置くと空白で分かれ改行より後が捨てられ、claude には「hermes-x-search」しか届かない
+  const result = spawnSync('claude', ['-p'], {
+    input: prompt,
     shell: true,
     encoding: 'utf-8',
     timeout: 60_000,
