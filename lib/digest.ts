@@ -2,6 +2,8 @@
 // 送り手は ~/work/retool/digest/synapse_sync.py。HTML は PC で作ったものをそのまま置き、
 // ボタンの記録は digest_events に貯めて PC が取り込む（PC の x_server へ同じ形で送り直す）
 
+import { isValidDay } from './timelog';
+
 export const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const KEY_RE = /^[\w\-\/]{1,80}$/;
 const CATS = new Set(['0', '1', '2', '3', '4']);
@@ -45,7 +47,8 @@ function cleanTrial(v: unknown): Trial {
 export function parseDigestPayload(v: unknown): Result<DigestPayload> {
   if (!isObj(v)) return { ok: false, error: 'body must be an object' };
   const day = v.day === INBOX ? INBOX_DAY : v.day;
-  if (typeof day !== 'string' || !DAY_RE.test(day)) return { ok: false, error: 'day must be YYYY-MM-DD or inbox' };
+  // 形だけでなく実在する日か（2026-02-30 は DB の date に入らず 500 になる）
+  if (!isValidDay(day)) return { ok: false, error: 'day must be YYYY-MM-DD or inbox' };
   if (typeof v.html !== 'string' || !v.html) return { ok: false, error: 'html is required' };
   if (v.html.length > MAX_HTML) return { ok: false, error: 'html too large' };
   return { ok: true, value: { day, html: v.html, saved: cleanSaved(v.saved), trial: cleanTrial(v.trial) } };

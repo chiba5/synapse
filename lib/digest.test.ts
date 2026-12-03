@@ -37,6 +37,7 @@ describe('parseDigestPayload', () => {
   it('rejects a bad day or missing html', () => {
     expect(parseDigestPayload({ day: '11/30', html: 'x' }).ok).toBe(false);
     expect(parseDigestPayload({ day: '2026-11-30', html: '' }).ok).toBe(false);
+    expect(parseDigestPayload({ day: '2026-02-30', html: 'x' }).ok).toBe(false);
   });
 });
 
