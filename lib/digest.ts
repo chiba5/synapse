@@ -7,6 +7,10 @@ const KEY_RE = /^[\w\-\/]{1,80}$/;
 const CATS = new Set(['0', '1', '2', '3', '4']);
 export const MEDIA_KEY_RE = /^digest\/\d{4}-\d{2}-\d{2}\/m\/[\w.\-]{1,80}$/;
 export const KEEP_DAYS = 7;
+// 溜まった分の入口（2026-12-03）：PC の night/inbox.py が「まだ見ていないスライドを大事な順に 1 本」を作り、
+// day: 'inbox' で上げる。表を増やさず digest_days の番兵の日に置く（7 日で消す網にも、最新の日の判定にも掛からない）
+export const INBOX = 'inbox';
+export const INBOX_DAY = '9999-12-31';
 const MAX_HTML = 2_000_000;
 
 export type Saved = Record<string, { cat: string }>;
@@ -40,10 +44,11 @@ function cleanTrial(v: unknown): Trial {
 
 export function parseDigestPayload(v: unknown): Result<DigestPayload> {
   if (!isObj(v)) return { ok: false, error: 'body must be an object' };
-  if (typeof v.day !== 'string' || !DAY_RE.test(v.day)) return { ok: false, error: 'day must be YYYY-MM-DD' };
+  const day = v.day === INBOX ? INBOX_DAY : v.day;
+  if (typeof day !== 'string' || !DAY_RE.test(day)) return { ok: false, error: 'day must be YYYY-MM-DD or inbox' };
   if (typeof v.html !== 'string' || !v.html) return { ok: false, error: 'html is required' };
   if (v.html.length > MAX_HTML) return { ok: false, error: 'html too large' };
-  return { ok: true, value: { day: v.day, html: v.html, saved: cleanSaved(v.saved), trial: cleanTrial(v.trial) } };
+  return { ok: true, value: { day, html: v.html, saved: cleanSaved(v.saved), trial: cleanTrial(v.trial) } };
 }
 
 /** ページのボタンから来た 1 件を、x_server の受け口と同じ形に揃える。 */
@@ -101,6 +106,16 @@ export function cutoffDay(today: string, keep = KEEP_DAYS): string {
   const d = new Date(today + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() - (keep - 1));
   return d.toISOString().slice(0, 10);
+}
+
+/** 消す網の境目。入口（番兵の日）を上げた時は、その日ではなく今日から数える。 */
+export function retentionCutoff(day: string, today: string, keep = KEEP_DAYS): string {
+  return cutoffDay(day === INBOX_DAY ? today : day, keep);
+}
+
+/** 日本時間の今日。 */
+export function todayJst(now = Date.now()): string {
+  return new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
 }
 
 /** R2 のキーのうち、cutoff より前の日の物。 */

@@ -1,6 +1,6 @@
 import { getRequestContext } from '@cloudflare/next-on-pages';
 import { getServiceClient } from './supabase';
-import { cutoffDay, mergeState, staleMediaKeys, type DigestEvent, type DigestPayload } from './digest';
+import { INBOX_DAY, mergeState, retentionCutoff, staleMediaKeys, todayJst, type DigestEvent, type DigestPayload } from './digest';
 
 // R2 の binding（wrangler.toml の FILES_BUCKET）。型は使う分だけ書く
 type R2Obj = { key: string };
@@ -30,7 +30,7 @@ export async function listMediaKeys(bucket: Bucket): Promise<string[]> {
 }
 
 export async function latestDigestDay(): Promise<string | null> {
-  const { data, error } = await getServiceClient().from('digest_days').select('day').order('day', { ascending: false }).limit(1);
+  const { data, error } = await getServiceClient().from('digest_days').select('day').lt('day', INBOX_DAY).order('day', { ascending: false }).limit(1);
   if (error) throw error;
   return (data?.[0]?.day as string | undefined) ?? null;
 }
@@ -46,7 +46,7 @@ export async function saveDigest(p: DigestPayload, bucket: Bucket | null) {
   const db = getServiceClient();
   const { error } = await db.from('digest_days').upsert(p, { onConflict: 'day' });
   if (error) throw error;
-  const cutoff = cutoffDay(p.day);
+  const cutoff = retentionCutoff(p.day, todayJst());
   await db.from('digest_days').delete().lt('day', cutoff);
   await db.from('digest_events').delete().not('pulled_at', 'is', null).lt('created_at', new Date(Date.now() - 30 * 864e5).toISOString());
   let removed = 0;

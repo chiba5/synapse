@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseDigestPayload, parseEvent, mergeState, cutoffDay, staleMediaKeys, MEDIA_KEY_RE } from './digest';
+import { parseDigestPayload, parseEvent, mergeState, cutoffDay, staleMediaKeys, MEDIA_KEY_RE, INBOX_DAY, retentionCutoff, todayJst } from './digest';
 
 describe('parseDigestPayload', () => {
   it('keeps only valid marks', () => {
@@ -11,6 +11,11 @@ describe('parseDigestPayload', () => {
     });
     expect(r.ok && r.value.saved).toEqual({ '2026-11-30/12': { cat: '3' } });
     expect(r.ok && r.value.trial).toEqual({ '2026-11-30/12': 'inbox' });
+  });
+  it('maps the inbox to the sentinel day', () => {
+    const r = parseDigestPayload({ day: 'inbox', html: '<html></html>' });
+    expect(r.ok && r.value.day).toBe(INBOX_DAY);
+    expect(parseDigestPayload({ day: 'other', html: 'x' }).ok).toBe(false);
   });
   it('rejects a bad day or missing html', () => {
     expect(parseDigestPayload({ day: '11/30', html: 'x' }).ok).toBe(false);
@@ -53,6 +58,11 @@ describe('mergeState', () => {
 });
 
 describe('media retention', () => {
+  it('counts from today when the inbox is saved', () => {
+    expect(retentionCutoff(INBOX_DAY, '2026-12-03')).toBe('2026-11-27');
+    expect(retentionCutoff('2026-12-01', '2026-12-03')).toBe('2026-11-25');
+    expect(todayJst(Date.UTC(2026, 11, 2, 16, 0))).toBe('2026-12-03');
+  });
   it('keeps the last 7 days', () => {
     expect(cutoffDay('2026-12-01')).toBe('2026-11-25');
     expect(
