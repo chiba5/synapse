@@ -1,6 +1,6 @@
 import { getRequestContext } from '@cloudflare/next-on-pages';
 import { getServiceClient } from './supabase';
-import { INBOX_DAY, mergeState, retentionCutoff, staleMediaKeys, todayJst, type DigestEvent, type DigestPayload } from './digest';
+import { INBOX_DAY, KEEP_DAYS, mergeState, retentionCutoff, staleMediaKeys, todayJst, type DigestEvent, type DigestPayload } from './digest';
 
 // R2 の binding（wrangler.toml の FILES_BUCKET）。型は使う分だけ書く
 type R2Obj = { key: string };
@@ -81,11 +81,12 @@ export async function markPulled(ids: number[]) {
 }
 
 export async function currentState() {
+  // 残る日（KEEP_DAYS）＋入口（番兵の日）。入口は一番新しい扱いで先頭に来るので、7 行だと一番古い日の写しが落ちる
   const { data, error } = await getServiceClient()
     .from('digest_days')
     .select('saved, trial')
     .order('day', { ascending: false })
-    .limit(7);
+    .limit(KEEP_DAYS + 1);
   if (error) throw error;
   return mergeState(data ?? [], await pendingEvents(2000));
 }
