@@ -155,3 +155,37 @@ export function withPwaHead(html: string): string {
   if (m) return html.slice(0, m.index + m[0].length) + PWA_HEAD + html.slice(m.index + m[0].length);
   return PWA_HEAD + html;
 }
+
+// ---------------------------------------------------------------- アプリの器（2026-12-05）
+// /digest は PC が作った HTML をそのまま返すのをやめ、下のタブ・見た目の切り替え・動きを持つ器を返す。
+// 中身は器の JS（public/digest-app/app.js）が /api/digest/page/<inbox|日> から取り、スライドを描き直す。
+// 前の画面は /digest/classic と /digest/<日> に残す。SHELL_VERSION は app.js・app.css を変えたら上げる（キャッシュよけ）
+export const SHELL_VERSION = '2026120501';
+
+// 描く前に、選んである配色を html に付ける（白く光らないように）。色の値は app.css の [data-color] と揃える
+export const SHELL_BG: Record<string, string> = {
+  night: '#0b0c10', paper: '#f5f2ea', ocean: '#061019', sakura: '#fbf3f5', forest: '#0c1310',
+};
+const SHELL_BOOT =
+  "(function(){var s={};try{s=JSON.parse(localStorage.getItem('dg-settings')||'{}')||{}}catch(e){}" +
+  "var c=s.color||'auto';if(c==='auto')c=matchMedia('(prefers-color-scheme: light)').matches?'paper':'night';" +
+  "var d=document.documentElement;d.dataset.color=c;d.dataset.type=s.type||'clean';d.dataset.motion=s.motion||'full';" +
+  `d.dataset.size=s.size||'m';var bg=(${JSON.stringify(SHELL_BG)})[c]||'#0b0c10';` +
+  "d.style.background=bg;var m=document.querySelector('meta[name=theme-color]');if(m)m.content=bg})();";
+
+export function digestShell(version = SHELL_VERSION): string {
+  return (
+    '<!doctype html><html lang="ja"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
+    '<meta name="theme-color" content="#0b0c10"><meta name="color-scheme" content="dark light">' +
+    '<title>Synapse</title>' +
+    '<link rel="manifest" href="/manifest.json" crossorigin="use-credentials">' +
+    '<link rel="apple-touch-icon" href="/apple-touch-icon.png">' +
+    '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' +
+    '<link rel="preconnect" href="https://pub-4b39ab3392a84f82b2c02c7319ffecd0.r2.dev" crossorigin>' +
+    `<script>${SHELL_BOOT}</script>` +
+    `<link rel="stylesheet" href="/digest-app/app.css?v=${version}">` +
+    '</head><body><div id="app"><div class="splash" aria-hidden="true"><div class="splash-mark"><i></i><i></i><i></i></div></div></div>' +
+    `<script src="/digest-app/app.js?v=${version}" defer></script></body></html>`
+  );
+}

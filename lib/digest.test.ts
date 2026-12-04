@@ -1,5 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { parseDigestPayload, parseEvent, mergeState, cutoffDay, staleMediaKeys, MEDIA_KEY_RE, INBOX_DAY, retentionCutoff, todayJst, inboxIsFresh, withPwaHead } from './digest';
+import { parseDigestPayload, parseEvent, mergeState, cutoffDay, staleMediaKeys, MEDIA_KEY_RE, INBOX_DAY, retentionCutoff, todayJst, inboxIsFresh, withPwaHead, digestShell, SHELL_BG } from './digest';
+
+describe('digestShell', () => {
+  const h = digestShell('v9');
+  it('器の JS と CSS を版つきで読み、PWA のマニフェストを Cookie 付きで取る', () => {
+    expect(h).toContain('/digest-app/app.js?v=v9');
+    expect(h).toContain('/digest-app/app.css?v=v9');
+    expect(h).toContain('rel="manifest" href="/manifest.json" crossorigin="use-credentials"');
+  });
+  it('描く前に配色を当てる（白く光らない）', () => {
+    expect(h.indexOf('dg-settings')).toBeLessThan(h.indexOf('app.css'));
+    for (const c of Object.values(SHELL_BG)) expect(h).toContain(c);
+  });
+});
 
 describe('inboxIsFresh', () => {
   const page = '<body data-made="2026-12-04T07:30" data-for="2026-12-04">';

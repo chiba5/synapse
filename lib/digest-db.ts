@@ -90,3 +90,10 @@ export async function currentState() {
   if (error) throw error;
   return mergeState(data ?? [], await pendingEvents(2000));
 }
+
+/** 残っている日の一覧（新しい順。入口の番兵の日は除く）。 */
+export async function listDigestDays(): Promise<string[]> {
+  const { data, error } = await getServiceClient().from('digest_days').select('day').lt('day', INBOX_DAY).order('day', { ascending: false }).limit(14);
+  if (error) throw error;
+  return (data ?? []).map((r) => r.day as string);
+}
