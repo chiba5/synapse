@@ -160,7 +160,7 @@ export function withPwaHead(html: string): string {
 // /digest は PC が作った HTML をそのまま返すのをやめ、下のタブ・見た目の切り替え・動きを持つ器を返す。
 // 中身は器の JS（public/digest-app/app.js）が /api/digest/page/<inbox|日> から取り、スライドを描き直す。
 // 前の画面は /digest/classic と /digest/<日> に残す。SHELL_VERSION は app.js・app.css を変えたら上げる（キャッシュよけ）
-export const SHELL_VERSION = '2026120502';
+export const SHELL_VERSION = '2026120503';
 
 // 描く前に、選んである配色を html に付ける（白く光らないように）。色の値は app.css の [data-color] と揃える
 export const SHELL_BG: Record<string, string> = {

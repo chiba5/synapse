@@ -699,6 +699,28 @@
     b.onclick = function () { b.remove(); homeKey = ''; RENDER.home(views.home); buzz(8); };
   }
 
+  // しばらく離れてから戻ったら中身を取り直し、器が新しくなっていれば知らせる（PWA は閉じずに裏に残るので、開き直しても古いまま見え続ける）
+  var hiddenAt = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (!hiddenAt || Date.now() - hiddenAt < 10 * 60e3) return;
+    hiddenAt = 0;
+    loadState();
+    loadPage('inbox').then(function (p) {
+      var atTop = !homeFeed || homeFeed.idx === 0;
+      if (atTop || cur !== 'home') { homeKey = ''; rerender('home'); views.tried._k = ''; rerender('tried'); } else freshPill();
+    }, function () {});
+    fetch(location.pathname, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (h) {
+      var m = /app\.js\?v=([\w.]+)/.exec(h);
+      if (m && m[1] !== VERSION) {
+        var b = $('.fresh', views.home) || document.body.appendChild(el('button', 'fresh', '新しい版があります ↻'));
+        b.textContent = '新しい版があります ↻'; b.type = 'button'; b.style.position = 'fixed';
+        requestAnimationFrame(function () { b.classList.add('on'); });
+        b.onclick = function () { location.reload(); };
+      }
+    }).catch(function () {});
+  });
+
   // PC のキーボード
   document.addEventListener('keydown', function (e) {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
