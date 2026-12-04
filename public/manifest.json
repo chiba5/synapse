@@ -1,8 +1,8 @@
 {
   "name": "Synapse",
   "short_name": "Synapse",
-  "description": "チバ+齋藤蓮の外部脳共有ワークスペース",
-  "start_url": "/",
+  "description": "朝の受け箱と夜の調査（本人用）",
+  "start_url": "/digest",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#18181b",
