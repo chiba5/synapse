@@ -74,3 +74,16 @@
 - **ボタン**：保存・興味なし・試す・見た所までは `digest_events` に貯め、PC が x_server（127.0.0.1:8790）の同じ受け口へ古い順に送り直して `pulled_at` を入れる。x_server が止まっていれば次の回に回す。ページの初期表示は「上げた時点の写し＋未取り込みの押下」（`mergeState`）
 - **認証**：`/api/digest/agent*` は middleware を素通しにし、各ハンドラで X-Agent-Token（time-log と同じ AGENT_TOKEN）。それ以外は本人だけ（他は 404）
 - **確認済み（11/30）**：11/30・11/29 を上げた（素材 33＋25 件）、本番で動画 16 本が読み込めた、ページの「見た所まで」が PC の `brief-seen.json` に入った。保存・試すは本物の記録が変わるので本番では押していない（単体テストのみ）
+
+### Digest：/digest をアプリの器にする（2026-12-05）
+
+本人 12/5「普段使う Android アプリの水準に届いていない。UI がしょぼい。フォントが全部一緒。アニメーションが欲しい。タブやホーム画面が無いのも使いづらい」。Web のまま磨く版（ここ）と、Jetpack Compose の専用アプリ（`~/work/synapse-android/`）を両方作って本人が比べる（本人「両方作って比較したい。多めにいろいろ作って、要らない物を捨てる」）。
+
+- **形**：`/digest` は器の HTML（`lib/digest.ts` の `digestShell`）だけを返す。中身は器の JS（`public/digest-app/app.js`）が `/api/digest/page/<inbox|YYYY-MM-DD>`（PC が上げた HTML を JSON に包んだ物。inbox が古ければいちばん新しい日を `fallback: true` で）と `/api/digest/days` から取り、`section` を描き直す。retool 側の HTML は変えていない
+- **タブ**：ホーム（溜まった分・1 枚ずつ／一覧／大きな絵）・試した物・日ごと・保存・設定。日ごと・保存・一覧からは「読む画面」が右から重なり、Android の戻るで閉じる（`history.pushState`）
+- **設定で選べる物**：書体 6 案（すっきり／やわらか／雑誌／理工／読みやすさ／ポップ。Google Fonts を選んだ物だけ読む）・配色 6 案（端末に合わせる／夜／紙／深い海／桜／森）・動き 3 段・文字の大きさ 3 段・振動・横に払う・興味なしで次へ。`localStorage['dg-settings']` に置き、器の HTML の先頭のスクリプトが描く前に当てる（白く光らない）
+- **送る物は前と同じ**：見た印は 60% 以上・1.5 秒で `brief_seen {day, ids, max, of}`（入口では max・of は 0）、保存は `save {key, cat}`、試すは `trial {key, on}`。入口で見たスライドは `localStorage['inbox-seen']` に 3 時間覚えて外す（inbox.py の SEEN_JS と同じ）
+- **起動**：前に取った中身を Cache Storage（`dg-v1`）からすぐ出し、新しい中身は裏で取る。先頭にいれば差し替え、読み進めていれば「新しい中身があります」を出す
+- **前の画面**：`/digest/classic`（前の `/digest` と同じ動き）と `/digest/<日>`（素の HTML）はそのまま
+- **器を変えたら** `SHELL_VERSION` を上げる（`app.js?v=`・`app.css?v=` のキャッシュよけ）
+- **ローカルで試す**：dev サーバは Claude から立てると止まるので、本番と同じ API の形で手元の `media/x-feed` を返す仮サーバ（Python）と Playwright で確かめた
