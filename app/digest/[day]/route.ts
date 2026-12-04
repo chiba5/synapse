@@ -1,5 +1,6 @@
 import { isValidDay } from '@/lib/timelog';
 import { getDigestHtml } from '@/lib/digest-db';
+import { withPwaHead } from '@/lib/digest';
 import { isTimelogViewer } from '@/lib/timelog-auth';
 
 export const runtime = 'edge';
@@ -11,5 +12,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ day: st
   if (!isValidDay(day) || !(await isTimelogViewer())) return new Response('Not found', { status: 404 });
   const html = await getDigestHtml(day);
   if (!html) return new Response('Not found', { status: 404 });
-  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+  return new Response(withPwaHead(html), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 }

@@ -1,4 +1,4 @@
-import { INBOX_DAY, inboxIsFresh } from '@/lib/digest';
+import { INBOX_DAY, inboxIsFresh, withPwaHead } from '@/lib/digest';
 import { getDigestHtml, latestDigestDay } from '@/lib/digest-db';
 import { isTimelogViewer } from '@/lib/timelog-auth';
 
@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   if (!(await isTimelogViewer())) return new Response('Not found', { status: 404 });
   const [inbox, day] = await Promise.all([getDigestHtml(INBOX_DAY), latestDigestDay()]);
   if (inbox && inboxIsFresh(inbox, day)) {
-    return new Response(inbox, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+    return new Response(withPwaHead(inbox), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
   if (!day) return new Response('まだブリーフが届いていません', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   return new Response(null, { status: 302, headers: { Location: new URL(`/digest/${day}`, req.url).toString(), 'Cache-Control': 'no-store' } });

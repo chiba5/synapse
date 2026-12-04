@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseDigestPayload, parseEvent, mergeState, cutoffDay, staleMediaKeys, MEDIA_KEY_RE, INBOX_DAY, retentionCutoff, todayJst, inboxIsFresh } from './digest';
+import { parseDigestPayload, parseEvent, mergeState, cutoffDay, staleMediaKeys, MEDIA_KEY_RE, INBOX_DAY, retentionCutoff, todayJst, inboxIsFresh, withPwaHead } from './digest';
 
 describe('inboxIsFresh', () => {
   const page = '<body data-made="2026-12-04T07:30" data-for="2026-12-04">';
@@ -91,5 +91,21 @@ describe('media retention', () => {
     expect(MEDIA_KEY_RE.test('digest/2026-11-30/m/166-v0.mp4')).toBe(true);
     expect(MEDIA_KEY_RE.test('digest/2026-11-30/m/../x')).toBe(false);
     expect(MEDIA_KEY_RE.test('chat/x.png')).toBe(false);
+  });
+});
+
+describe('withPwaHead', () => {
+  it('head の直後にマニフェストを Cookie 付きで差し込む', () => {
+    const out = withPwaHead('<html><head><title>x</title></head><body></body></html>');
+    expect(out).toContain('<head><link rel="manifest" href="/manifest.json" crossorigin="use-credentials">');
+    expect(out).toContain('<title>x</title>');
+  });
+  it('属性付きの head にも入り、既にあれば二重にしない', () => {
+    const once = withPwaHead('<head lang="ja"></head>');
+    expect(once.startsWith('<head lang="ja"><link rel="manifest"')).toBe(true);
+    expect(withPwaHead(once)).toBe(once);
+  });
+  it('head が無ければ先頭に付ける', () => {
+    expect(withPwaHead('<p>a</p>').endsWith('<p>a</p>')).toBe(true);
   });
 });

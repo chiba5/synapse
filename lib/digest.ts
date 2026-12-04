@@ -141,3 +141,17 @@ export function staleMediaKeys(keys: string[], cutoff: string): string[] {
     return !!m && m[1] < cutoff;
   });
 }
+
+// ブリーフは PC が作った HTML をそのまま返すので、ホーム画面のアプリとして入れられるよう head に PWA の指定を差し込む。
+// Cloudflare Access の裏なので、マニフェストは Cookie 付き（use-credentials）で取らせる
+const PWA_HEAD =
+  '<link rel="manifest" href="/manifest.json" crossorigin="use-credentials">' +
+  '<meta name="theme-color" content="#18181b">' +
+  '<link rel="apple-touch-icon" href="/apple-touch-icon.png">';
+
+export function withPwaHead(html: string): string {
+  if (html.includes('rel="manifest"')) return html;
+  const m = /<head[^>]*>/i.exec(html);
+  if (m) return html.slice(0, m.index + m[0].length) + PWA_HEAD + html.slice(m.index + m[0].length);
+  return PWA_HEAD + html;
+}
