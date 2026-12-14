@@ -80,6 +80,10 @@ button{font:inherit;color:inherit}
 .head{padding:calc(18px + var(--safe-t)) 20px 10px;position:sticky;top:0;z-index:5;background:var(--bg);box-shadow:0 10px 14px -6px var(--bg)}
 .head h1{margin:0;font:var(--hw) calc(30px * var(--fs))/1.2 var(--fh);letter-spacing:var(--hls)}
 .head p{margin:4px 0 0;color:var(--sub);font-size:calc(13px * var(--fs))}
+.sum{margin:4px 16px 14px;padding:14px 16px 12px;border-radius:16px;background:var(--s1);border:1px solid var(--line)}
+.sum ol{margin:0;padding-left:1.3em;font-size:calc(15px * var(--fs));line-height:1.5;font-weight:600}
+.sum li{margin:.25em 0}
+.sum p{margin:8px 0 0;color:var(--sub);font-size:calc(12px * var(--fs))}
 .list{padding:6px 14px 28px;display:flex;flex-direction:column;gap:12px}
 
 /* ------------------------------------------------------------ ホーム：1 枚ずつの縦送り */

@@ -490,8 +490,16 @@
       homeFeed = new Feed(v, { items: items, own: p.own, nres: p.n, inbox: p.day === 'inbox', title: title, refresh: refreshAll });
     } else {
       var sc = el('div', 'scroll'); v.appendChild(sc);
-      items = items.filter(function (x) { return x.kind !== 'cover' && x.kind !== 'end'; });   // 表紙と最後は見出しが兼ねる
+      // 見なかった日のまとめ（retool catchup.py）は表紙の題と要約を見出しに出す。ふだんの表紙は見出しが兼ねる
+      var cv = items.filter(function (x) { return x.kind === 'cover'; })[0], sum = '', h1 = cv && $('h1', cv.el);
+      if (h1 && /日分のまとめ/.test(txt(h1))) {
+        title = txt(h1);
+        sum = '<ol>' + $$('.pts li', cv.el).map(function (li) { return '<li>' + esc(txt(li)) + '</li>'; }).join('') + '</ol>' +
+          $$('.hint', cv.el).slice(0, 1).map(function (p) { return '<p>' + esc(txt(p)) + '</p>'; }).join('');
+      }
+      items = items.filter(function (x) { return x.kind !== 'cover' && x.kind !== 'end'; });
       sc.appendChild(el('div', 'head', '<h1>' + esc(title) + '</h1><p>' + items.length + ' 枚・上から大事な順</p>'));
+      if (sum) sc.appendChild(el('div', 'sum', sum));
       cardList(sc, items, function (i) { openReader({ items: items, own: p.own, nres: p.n, start: i, inbox: p.day === 'inbox', title: title }); }, S.home === 'big');
       pullToRefresh(sc, v, refreshAll);
     }
