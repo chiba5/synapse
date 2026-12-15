@@ -214,7 +214,7 @@
     if (cat) STATE.saved[k] = { cat: cat }; else delete STATE.saved[k];
     paintActs(document); refreshSavedBadge();
     return postJSON(API.save, { key: k, cat: cat }).then(function (r) { if (!r.ok) throw 0; }).catch(function () {
-      if (prev) STATE.saved[k] = { cat: prev }; else delete STATE.saved[k]; paintActs(document); if (!quiet) toast('送れませんでした。つながりを確かめてください');
+      if (prev) STATE.saved[k] = { cat: prev }; else delete STATE.saved[k]; paintActs(document); if (!quiet) toast('送れませんでした．つながりを確かめてください');
     });
   }
   function setTrial(k, on) {
@@ -466,7 +466,7 @@
     v.innerHTML = ''; var s = el('div', 'scroll'), b = el('div', 'empty');
     var auth = e && e.auth;
     b.innerHTML = svg(auth ? 'refresh' : 'ask') + '<b>' + (auth ? 'ログインが切れたようです' : '読み込めませんでした') + '</b><span>' +
-      (auth ? '開き直すと、Cloudflare のログインに進みます。' : esc((e && e.message) || 'つながりを確かめてください')) + '</span>';
+      (auth ? '開き直すと，Cloudflare のログインに進みます．' : esc((e && e.message) || 'つながりを確かめてください')) + '</span>';
     var btn = el('button', 'btn', svg('refresh') + '<span>' + (auth ? '開き直す' : 'もう一度') + '</span>'); btn.type = 'button';
     btn.onclick = function () { if (auth) location.reload(); else retry(); };
     b.appendChild(btn); s.appendChild(b); v.appendChild(s);
@@ -528,7 +528,7 @@
     if (v._k === key && v.firstChild) return; v._k = key;
     v.innerHTML = '';
     var sc = el('div', 'scroll'); v.appendChild(sc);
-    sc.appendChild(el('div', 'head', '<h1>日ごと</h1><p>毎朝のブリーフ。7 日分残ります</p>'));
+    sc.appendChild(el('div', 'head', '<h1>日ごと</h1><p>毎朝のブリーフ．7 日分残ります</p>'));
     if (!DAYS.length) { var l0 = el('div', 'list'); for (var j = 0; j < 4; j++) l0.appendChild(el('div', 'sk tall')); sc.appendChild(l0); return; }
     var l = el('div', 'list'), today = todayJst();
     DAYS.forEach(function (d, i) {
@@ -552,7 +552,7 @@
     var go = function (p) { openReader({ items: p.items, own: p.own, nres: p.n, title: md(d) + ' のブリーフ' }); };
     if (PAGES[d]) return go(PAGES[d]);
     toast('読み込み中…');
-    loadPage(d).then(go, function (e) { toast(e && e.auth ? 'ログインが切れたようです。開き直してください' : '読み込めませんでした'); });
+    loadPage(d).then(go, function (e) { toast(e && e.auth ? 'ログインが切れたようです．開き直してください' : '読み込めませんでした'); });
   }
 
   // 保存した物（入口と日ごとのページから、保存した鍵のスライドを集める）
@@ -569,7 +569,7 @@
     var sc = el('div', 'scroll'); v.appendChild(sc);
     var n = Object.keys(STATE.saved).filter(function (k) { return STATE.saved[k].cat !== '0'; }).length;
     sc.appendChild(el('div', 'head', '<h1>保存</h1><p>' + (items.length ? items.length + ' 件（7 日分のブリーフにある物）' : '保存した物') + (n > items.length ? '・古い物を含め全部で ' + n + ' 件' : '') + '</p>'));
-    if (!items.length) { sc.appendChild(el('div', 'empty', svg('saved') + '<b>まだありません</b><span>スライドの「保存」を押すか、右へ払うとここに入ります</span>')); return; }
+    if (!items.length) { sc.appendChild(el('div', 'empty', svg('saved') + '<b>まだありません</b><span>スライドの「保存」を押すか，右へ払うとここに入ります</span>')); return; }
     cardList(sc, items, function (i) { openReader({ items: items, own: '', nres: 0, start: i, title: '保存した物' }); });
   };
   function refreshSavedBadge() { setBadge('saved', Object.keys(STATE.saved).filter(function (k) { return STATE.saved[k].cat !== '0'; }).length || ''); if (cur === 'saved') { views.saved._k = ''; RENDER.saved(views.saved); } }
@@ -580,7 +580,7 @@
     TYPES.forEach(function (t) { loadFont(t.id); });
     v.innerHTML = '';
     var sc = el('div', 'scroll'); v.appendChild(sc);
-    sc.appendChild(el('div', 'head', '<h1>設定</h1><p>見た目と手触りを選ぶ。気に入らない物は後で消します</p>'));
+    sc.appendChild(el('div', 'head', '<h1>設定</h1><p>見た目と手触りを選ぶ．気に入らない物は後で消します</p>'));
     var w = el('div', 'set'); sc.appendChild(w);
     var sec = function (title, note) { w.appendChild(el('h3', '', esc(title))); if (note) w.appendChild(el('p', 'note', esc(note))); };
 
@@ -613,7 +613,7 @@
     w.appendChild(seg('size', [['m', '標準'], ['l', '大きめ'], ['xl', '特大']]));
     sec('操作');
     w.appendChild(toggle('haptic', '押した時に震える', '保存・タブ・引っ張って更新'));
-    w.appendChild(toggle('swipe', '横に払って保存・興味なし', 'ホームで右へ払うと保存、左へ払うと興味なし'));
+    w.appendChild(toggle('swipe', '横に払って保存・興味なし', 'ホームで右へ払うと保存，左へ払うと興味なし'));
     w.appendChild(toggle('autoNext', '興味なしで次へ送る', '興味なしを押したら次のスライドへ'));
 
     sec('ほか');
@@ -672,7 +672,7 @@
   }
   function refreshAll() {
     return Promise.all([loadPage('inbox').then(function () { homeKey = ''; rerender('home'); views.tried._k = ''; rerender('tried'); }), loadState(), loadDays(true)])
-      .then(function () { toast('新しくしました'); }, function (e) { toast(e && e.auth ? 'ログインが切れたようです。開き直してください' : '読み込めませんでした'); });
+      .then(function () { toast('新しくしました'); }, function (e) { toast(e && e.auth ? 'ログインが切れたようです．開き直してください' : '読み込めませんでした'); });
   }
 
   function boot() {
@@ -695,7 +695,7 @@
       }, function (e) {
         hide();
         if (!had) errorBox(views.home, e, function () { skeleton(views.home, 3, true); boot(); });
-        else if (e && e.auth) toast('ログインが切れたようです。開き直すと続きます');
+        else if (e && e.auth) toast('ログインが切れたようです．開き直すと続きます');
       });
       setTimeout(function () { loadDays(); }, 1200);
     });

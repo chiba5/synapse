@@ -156,11 +156,51 @@ export function withPwaHead(html: string): string {
   return PWA_HEAD + html;
 }
 
+// ---------------------------------------------------------------- 句読点（2026-12-15）
+// 本人「、。が，．になってない」。届いたブリーフの文は作る側（retool）を変えず、ここで画面に出す前に「，．」へそろえる。
+// 変えるのは要素の外の文字だけ：タグと属性・コメント・script / style の中身・code / pre / kbd / samp / textarea の中・文中の URL はそのまま
+const PUNCT_RAW = new Set(['script', 'style']);
+const PUNCT_KEEP = new Set(['code', 'pre', 'kbd', 'samp', 'textarea']);
+const URL_IN_TEXT = /(https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&()*+,;=%]+)/;
+
+export function jaPunct(text: string): string {
+  return text
+    .split(URL_IN_TEXT)
+    .map((s, i) => (i % 2 ? s : s.replace(/、/g, '，').replace(/。/g, '．')))
+    .join('');
+}
+
+export function toJaPunct(html: string): string {
+  const tok = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][\w-]*)\b[^>]*>|[^<]+|</g;
+  let out = '';
+  let keep = 0;
+  let m: RegExpExecArray | null;
+  while ((m = tok.exec(html))) {
+    const [all, close, name] = m;
+    if (!name) {
+      out += all.startsWith('<!--') || all === '<' || keep ? all : jaPunct(all);
+      continue;
+    }
+    const tag = name.toLowerCase();
+    out += all;
+    if (!close && PUNCT_RAW.has(tag)) {
+      // 中身に < が出る（a<b など）ので、閉じタグまでそのまま写す
+      const end = html.toLowerCase().indexOf(`</${tag}`, tok.lastIndex);
+      const stop = end < 0 ? html.length : end;
+      out += html.slice(tok.lastIndex, stop);
+      tok.lastIndex = stop;
+    } else if (PUNCT_KEEP.has(tag) && !all.endsWith('/>')) {
+      keep = Math.max(0, keep + (close ? -1 : 1));
+    }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- アプリの器（2026-12-05）
 // /digest は PC が作った HTML をそのまま返すのをやめ、下のタブ・見た目の切り替え・動きを持つ器を返す。
 // 中身は器の JS（public/digest-app/app.js）が /api/digest/page/<inbox|日> から取り、スライドを描き直す。
 // 前の画面は /digest/classic と /digest/<日> に残す。SHELL_VERSION は app.js・app.css を変えたら上げる（キャッシュよけ）
-export const SHELL_VERSION = '2026121401';
+export const SHELL_VERSION = '2026121501';
 
 // 描く前に、選んである配色を html に付ける（白く光らないように）。色の値は app.css の [data-color] と揃える
 export const SHELL_BG: Record<string, string> = {

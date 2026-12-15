@@ -321,3 +321,57 @@ ol.pts li::before{content:counter(n);position:absolute;left:0;top:.18em;width:24
 .tg.on i{background:var(--acc)}
 .tg.on i::after{transform:translateX(20px)}
 .feed>section{touch-action:pan-y}
+
+/* ------------------------------------------------------------ 広い画面（PC・タブレット。2026-12-15）
+   本人「めっちゃ見ずらい。余白もないし。PC 用になってない？」。スマホ（〜639px）は上のまま変えない。
+   640px〜：一覧を中央に寄せる。900px〜：下のタブを左の縦レールにし、一覧を格子に並べる。1200px〜：スライドの絵と文を左右に並べる */
+@media (min-width:640px){
+  :root{--wrap:720px}
+  .scroll{padding-inline:max(0px,calc((100% - var(--wrap)) / 2))}
+}
+@media (min-width:900px){
+  :root{--tab:0px;--rail:96px;--wrap:1120px}
+  [data-v="settings"]{--wrap:880px}
+  .scroll{padding-inline:max(32px,calc((100% - var(--wrap)) / 2))}
+  .view,.screen{inset:0 0 0 var(--rail)}
+  .tabbar{top:0;right:auto;width:var(--rail);height:auto;flex-direction:column;justify-content:center;gap:6px;padding:20px 8px;border-top:0;border-right:1px solid var(--line)}
+  .tab{flex:none;height:76px;border-radius:18px}
+  .tab .ic{width:56px}
+  .tab .badge{right:2px}
+  .toast{left:calc(50% + var(--rail) / 2);bottom:28px}
+  body>.fresh{left:calc(50% + var(--rail) / 2)}
+
+  .head{padding:40px 6px 16px}
+  .head h1{font-size:calc(36px * var(--fs))}
+  .sum{margin:4px 0 18px;padding:18px 22px 14px}
+  .list{padding:8px 0 56px;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+  .list:has(>.card.big){grid-template-columns:repeat(auto-fill,minmax(400px,1fr))}
+  .list:has(>.day){grid-template-columns:repeat(auto-fill,minmax(440px,1fr))}
+  .card .th{width:112px;height:112px}
+  .card.big .th{height:auto}
+  .day .pics i{height:auto;aspect-ratio:16/10}
+  .set{padding:4px 0 56px}
+  .opts{grid-template-columns:repeat(3,1fr)}
+  .empty{padding:100px 30px}
+
+  /* 1 枚ずつ送る画面：中身を中央の幅に収める */
+  .topbar{padding:18px max(32px,calc((100% - 1280px) / 2)) 10px}
+  .feed>section{padding:72px max(40px,calc((100% - 1280px) / 2)) 32px}
+  .feed>section.solo>.txt,.feed>section:not(:has(>.media,>.fig,>.strip))>.txt{width:100%;max-width:860px;margin-inline:auto}
+}
+@media (min-width:1200px){
+  body{font-size:calc(16.5px * var(--fs))}
+  section h1{font-size:calc(44px * var(--fs))}
+  section h2{font-size:calc(30px * var(--fs))}
+  .feed>section:has(>.media,>.fig,>.strip):not(.solo){flex-direction:row;align-items:center;gap:56px}
+  .feed>section:not(.solo)>.media,.feed>section:not(.solo)>.fig,.feed>section:not(.solo)>.strip{flex:1 1 58%;max-height:100%;min-width:0}
+  .feed>section:has(>.media,>.fig,>.strip):not(.solo)>.txt{flex:1 1 42%;max-height:100%}
+  .feed>section>.media video,.feed>section>.media img{max-height:calc(100vh - 140px)}
+  .feed>section>.strip img{max-height:70vh}
+}
+/* マウスで指した時の手応え */
+@media (hover:hover){
+  .card:hover,.day:hover,.opt:hover,.tg:hover,.links a:hover,.links button:hover,.acts button:not(.on):hover,.btn:hover{border-color:color-mix(in srgb,var(--acc) 55%,var(--line))}
+  .tab:hover{color:var(--ink)}
+  .back:hover{background:var(--s3)}
+}

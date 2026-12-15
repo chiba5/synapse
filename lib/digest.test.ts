@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseDigestPayload, parseEvent, mergeState, cutoffDay, staleMediaKeys, MEDIA_KEY_RE, INBOX_DAY, retentionCutoff, todayJst, inboxIsFresh, withPwaHead, digestShell, SHELL_BG } from './digest';
+import { parseDigestPayload, parseEvent, mergeState, cutoffDay, staleMediaKeys, MEDIA_KEY_RE, INBOX_DAY, retentionCutoff, todayJst, inboxIsFresh, withPwaHead, digestShell, SHELL_BG, toJaPunct, jaPunct } from './digest';
 
 describe('digestShell', () => {
   const h = digestShell('v9');
@@ -120,5 +120,26 @@ describe('withPwaHead', () => {
   });
   it('head が無ければ先頭に付ける', () => {
     expect(withPwaHead('<p>a</p>').endsWith('<p>a</p>')).toBe(true);
+  });
+});
+
+describe('toJaPunct', () => {
+  it('本文の、。を，．にする', () => {
+    expect(toJaPunct('<p>朝、届いた。</p>')).toBe('<p>朝，届いた．</p>');
+    expect(jaPunct('はい、そう。')).toBe('はい，そう．');
+  });
+  it('属性・コメント・script・style・code・pre は変えない', () => {
+    const keep = '<img alt="絵、です。"><!-- 注、記。 --><script>var s="a、b。";if(1<2){}</script><style>p::after{content:"。"}</style><code>x、y。</code><pre><b>q、</b>r。</pre>';
+    expect(toJaPunct(keep)).toBe(keep);
+    expect(toJaPunct('<pre>a、</pre>外、')).toBe('<pre>a、</pre>外，');
+  });
+  it('文中の URL と英文は変えない', () => {
+    expect(jaPunct('見る、https://example.com/a?q=1,2.3。です。')).toBe('見る，https://example.com/a?q=1,2.3．です．');
+    expect(jaPunct('https://x.dev/%E3%80%81、ok')).toBe('https://x.dev/%E3%80%81，ok');
+    expect(toJaPunct('<p>Hello, world. 3.14</p>')).toBe('<p>Hello, world. 3.14</p>');
+  });
+  it('閉じていない < や script も壊さない', () => {
+    expect(toJaPunct('a < b、c')).toBe('a < b，c');
+    expect(toJaPunct('<script>x、')).toBe('<script>x、');
   });
 });

@@ -87,3 +87,11 @@
 - **前の画面**：`/digest/classic`（前の `/digest` と同じ動き）と `/digest/<日>`（素の HTML）はそのまま
 - **器を変えたら** `SHELL_VERSION` を上げる（`app.js?v=`・`app.css?v=` のキャッシュよけ）
 - **ローカルで試す**：dev サーバは Claude から立てると止まるので、本番と同じ API の形で手元の `media/x-feed` を返す仮サーバ（Python）と Playwright で確かめた
+
+### Digest：PC の幅と句読点（2026-12-15）
+
+本人 12/15「めっちゃ見ずらいけど。余白もないし。PC用になってない？あと、。が，．になってない」。
+
+- **広い画面**（`public/digest-app/app.css` の末尾の節。スマホ幅 〜639px は変えない）：640px〜 は一覧を中央 720px に寄せる。900px〜 は下のタブを左の縦レール（96px）にし、一覧を中央 1120px の格子（カード 340px〜・大きな絵 400px〜・日ごと 440px〜）に並べ、日ごとの絵を 16:10 にする。設定は 880px・3 列。1200px〜 は 1 枚ずつの画面で絵と文を左右（58:42）に並べ、文字を一回り大きくする。マウスで指すと枠が色づく
+- **句読点**：届いたブリーフは `lib/digest.ts` の `toJaPunct` で「、。」→「，．」にしてから返す（`/api/digest/page/*`・`/digest/classic`・`/digest/<日>`）。タグと属性・コメント・script / style・code / pre / kbd / samp / textarea の中・文中の URL（ASCII の範囲）は変えない。器の固定文は `app.js` の文字列を直した。retool 側は変えていない
+- **確かめ方**：仮サーバを TS にし、`npx vite-node mock.ts` で本番と同じ `digestShell`・`toJaPunct` を通して返した（Claude の dev サーバは止まるため）。Playwright で 375px と 1920px を撮った
