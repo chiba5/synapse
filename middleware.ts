@@ -1,7 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from 'jose';
 
 export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
+
+// 鍵の一覧はリクエストごとに取り直さず、isolate 内で使い回す（古くなれば jose が取り直す）
+let jwks: JWTVerifyGetKey | undefined;
+
+// 鍵を取れなかった失敗。トークンが悪い時（合う鍵が無い・知らない方式）とは分ける
+class KeysUnavailable extends Error {}
+const getKey: JWTVerifyGetKey = async (header, token) => {
+  jwks ??= createRemoteJWKSet(new URL(`${process.env.TEAM_DOMAIN}/cdn-cgi/access/certs`));
+  try {
+    return await jwks(header, token);
+  } catch (e) {
+    if (e instanceof errors.JWKSNoMatchingKey || e instanceof errors.JWKSMultipleMatchingKeys || e instanceof errors.JOSENotSupported) throw e;
+    throw new KeysUnavailable();
+  }
+};
 
 export async function middleware(req: NextRequest) {
   if (process.env.NODE_ENV === 'development') {
@@ -28,19 +43,21 @@ export async function middleware(req: NextRequest) {
     return new NextResponse('Unauthorized', { status: 403 });
   }
 
-  const teamDomain = process.env.TEAM_DOMAIN!;
   const audience = process.env.ACCESS_AUD!;
 
   try {
-    const jwks = createRemoteJWKSet(new URL(`${teamDomain}/cdn-cgi/access/certs`));
-    const { payload } = await jwtVerify(token, jwks, { audience: audience });
+    const { payload } = await jwtVerify(token, getKey, { audience: audience });
     const email = payload.email as string | undefined;
     if (!email) return new NextResponse('Unauthorized', { status: 403 });
 
     const res = NextResponse.next();
     res.headers.set('x-user-email', email);
     return res;
-  } catch {
+  } catch (e) {
+    // 確かめられない時も通さない。ログイン切れ（403）ではなく、やり直せる失敗として返す
+    if (e instanceof KeysUnavailable) {
+      return new NextResponse('Service Unavailable', { status: 503, headers: { 'Retry-After': '5', 'Cache-Control': 'no-store' } });
+    }
     return new NextResponse('Unauthorized', { status: 403 });
   }
 }

@@ -134,13 +134,17 @@
     caches.open(CK).then(function (c) { return c.put('/__dg/' + k, new Response(JSON.stringify(v), { headers: { 'Content-Type': 'application/json' } })); }).catch(function () {});
   }
   function AuthErr() { this.auth = true; }
+  var WAIT_MS = 20000; // 返事を待つ上限（本文を読み終わるまで）。service worker が 10 秒で控えに切り替えるので、それより長く
   function getJSON(u) {
-    return fetch(u, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+    var ac = new AbortController(), late = false;
+    var t = setTimeout(function () { late = true; ac.abort(); }, WAIT_MS);
+    return fetch(u, { credentials: 'same-origin', cache: 'no-store', signal: ac.signal }).then(function (r) {
       var ct = r.headers.get('content-type') || '';
       if (r.status === 403 || (r.ok && ct.indexOf('json') < 0)) throw new AuthErr();
       if (!r.ok) return r.json().catch(function () { return {}; }).then(function (b) { var e = new Error(b.error || ('HTTP ' + r.status)); e.status = r.status; throw e; });
       return r.json();
-    }, function (e) { if (navigator.onLine === false) throw e; throw new AuthErr(); });
+    }, function (e) { if (navigator.onLine === false) throw e; throw new AuthErr(); })
+      .then(function (v) { clearTimeout(t); return v; }, function (e) { clearTimeout(t); throw late ? new Error('返事がありません．つながりを確かめてください') : e; });
   }
   function postJSON(u, b) { return fetch(u, { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); }
 
@@ -290,7 +294,7 @@
     var secs = this.secs = this.items.map(dress);
     secs.forEach(function (s) { f.appendChild(s); });
     paintActs(f);
-    var timers = new Map();
+    var timers = this.timers = new Map(); // スライド → 1.5 秒の待ち（1 枚に 1 本だけ）
     this.io = new IntersectionObserver(function (es) {
       es.forEach(function (e) {
         var s = e.target, it = s._it, v = s.querySelector('video');
@@ -299,10 +303,10 @@
           var i = secs.indexOf(s); self.setIdx(i);
           if (v) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
           if (opts.inbox) rememberLocal(it);
-          timers.set(s, setTimeout(function () { tracker.mark(it, it.i + 1); }, 1500));
+          if (!timers.has(s)) timers.set(s, setTimeout(function () { tracker.mark(it, it.i + 1); }, 1500));
         } else {
           if (v && !v.paused) v.pause();
-          clearTimeout(timers.get(s));
+          clearTimeout(timers.get(s)); timers.delete(s);
           if (!e.isIntersecting) s.classList.remove('in');
         }
       });
@@ -321,7 +325,7 @@
     if (this.opts.onIndex) this.opts.onIndex(i, n);
   };
   Feed.prototype.go = function (d) { var s = this.secs[Math.max(0, Math.min(this.secs.length - 1, this.idx + d))]; if (s) this.el.scrollTo({ top: s.offsetTop, behavior: motionOn() ? 'smooth' : 'auto' }); };
-  Feed.prototype.destroy = function () { this.io.disconnect(); this.tracker.send(); var i = TRACKERS.indexOf(this.tracker); if (i >= 0) TRACKERS.splice(i, 1); $$('video', this.el).forEach(function (v) { v.pause(); v.removeAttribute('src'); v.load(); }); };
+  Feed.prototype.destroy = function () { this.io.disconnect(); this.timers.forEach(function (t) { clearTimeout(t); }); this.tracker.send(); var i = TRACKERS.indexOf(this.tracker); if (i >= 0) TRACKERS.splice(i, 1); $$('video', this.el).forEach(function (v) { v.pause(); v.removeAttribute('src'); v.load(); }); };
 
   // 横に払う：右＝保存、左＝興味なし
   function swipeable(f) {
@@ -472,6 +476,14 @@
     b.appendChild(btn); s.appendChild(b); v.appendChild(s);
   }
 
+  // 見出しの下に 1 行だけ知らせを出す（s が空なら消す）
+  function setNote(v, s) {
+    var box = $('.topbar', v) || $('.head', v) || $('.empty', v); if (!box) return;
+    var n = $('.stat', box);
+    if (!s) { if (n) n.remove(); return; }
+    (n || box.appendChild(el('p', 'stat'))).textContent = s;
+  }
+
   // ホーム
   var homeKey = '';
   RENDER.home = function (v) {
@@ -485,7 +497,7 @@
     var items = research(p); if (p.day === 'inbox') items = freshInbox(items);
     var title = p.day === 'inbox' ? '溜まった分' : md(p.own) + ' のブリーフ';
     setBadge('home', items.filter(function (x) { return x.kind !== 'cover' && x.kind !== 'end'; }).length);
-    if (!items.length) { v.innerHTML = '<div class="scroll"><div class="empty">' + svg('check') + '<b>全部見ました</b><span>新しい物は毎朝 6 時に届きます</span></div></div>'; return; }
+    if (!items.length) { v.innerHTML = '<div class="scroll"><div class="empty">' + svg('check') + '<b>全部見ました</b><span>新しい物は毎朝 6 時に届きます</span></div></div>'; setNote(v, homeNote()); return; }
     if (S.home === 'swipe') {
       homeFeed = new Feed(v, { items: items, own: p.own, nres: p.n, inbox: p.day === 'inbox', title: title, refresh: refreshAll });
     } else {
@@ -503,6 +515,7 @@
       cardList(sc, items, function (i) { openReader({ items: items, own: p.own, nres: p.n, start: i, inbox: p.day === 'inbox', title: title }); }, S.home === 'big');
       pullToRefresh(sc, v, refreshAll);
     }
+    setNote(v, homeNote());
   };
 
   // 試した物（入口の試した物。無ければいちばん新しい日の物）
@@ -524,11 +537,15 @@
   var DAYS = [];
   RENDER.days = function (v) {
     loadDays();
-    var key = 'd:' + DAYS.join(',') + ':' + DAYS.filter(function (d) { return PAGES[d]; }).length;
+    var note = daysNote();
+    var key = 'd:' + DAYS.join(',') + ':' + DAYS.filter(function (d) { return PAGES[d]; }).length + ':' + DAYS.filter(function (d) { return PAGE_ERR[d]; }).length + ':' + DAYS_OK + ':' + note;
     if (v._k === key && v.firstChild) return; v._k = key;
+    if (!DAYS.length && DAYS_ERR) { errorBox(v, DAYS_ERR, function () { DAYS_ERR = null; loadDays(true); RENDER.days(v); }); return; }
     v.innerHTML = '';
     var sc = el('div', 'scroll'); v.appendChild(sc);
     sc.appendChild(el('div', 'head', '<h1>日ごと</h1><p>毎朝のブリーフ．7 日分残ります</p>'));
+    setNote(v, note);
+    if (!DAYS.length && DAYS_OK) { sc.appendChild(el('div', 'empty', svg('days') + '<b>まだありません</b><span>毎朝のブリーフがここに並びます</span>')); return; }
     if (!DAYS.length) { var l0 = el('div', 'list'); for (var j = 0; j < 4; j++) l0.appendChild(el('div', 'sk tall')); sc.appendChild(l0); return; }
     var l = el('div', 'list'), today = todayJst();
     DAYS.forEach(function (d, i) {
@@ -538,7 +555,7 @@
       var lines = cover ? $$('.pts li', cover.el).slice(0, 3).map(txt) : [];
       var pics = p ? p.items.filter(function (x) { return x.poster; }).slice(0, 3).map(function (x) { return '<i style="background-image:url(&quot;' + esc(x.poster) + '&quot;)"></i>'; }).join('') : '';
       b.innerHTML = '<div class="dt"><b>' + md(d) + '</b><span>' + WEEK[dt.getUTCDay()] + ' · ' + WEEK_JA[dt.getUTCDay()] + '曜</span><em>' + rel + '</em></div>' +
-        (lines.length ? '<ol>' + lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : (p ? '' : '<ol><li>読み込み中…</li></ol>')) +
+        (lines.length ? '<ol>' + lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : (p ? '' : '<ol><li>' + (PAGE_ERR[d] ? '読み込めませんでした．押すと読み直します' : '読み込み中…') + '</li></ol>')) +
         (pics ? '<div class="pics">' + pics + '</div>' : '');
       b.onclick = function () { buzz(5); openDay(d); };
       l.appendChild(b);
@@ -552,7 +569,7 @@
     var go = function (p) { openReader({ items: p.items, own: p.own, nres: p.n, title: md(d) + ' のブリーフ' }); };
     if (PAGES[d]) return go(PAGES[d]);
     toast('読み込み中…');
-    loadPage(d).then(go, function (e) { toast(e && e.auth ? 'ログインが切れたようです．開き直してください' : '読み込めませんでした'); });
+    loadPage(d).then(function (p) { rerender('days'); go(p); }, function (e) { toast(e && e.auth ? 'ログインが切れたようです．開き直してください' : '読み込めませんでした'); });
   }
 
   // 保存した物（入口と日ごとのページから、保存した鍵のスライドを集める）
@@ -563,13 +580,15 @@
       var p = PAGES[d]; if (!p) return;
       p.items.forEach(function (it) { var c = (STATE.saved[it.key] || {}).cat; if (it.key && c && c !== '0' && !seen[it.key]) { seen[it.key] = 1; items.push(it); } });
     });
-    var key = 's:' + items.map(function (x) { return x.key; }).join(',') + ':' + Object.keys(PAGES).length;
+    var note = daysNote();
+    var key = 's:' + items.map(function (x) { return x.key; }).join(',') + ':' + Object.keys(PAGES).length + ':' + note;
     if (v._k === key && v.firstChild) return; v._k = key;
     v.innerHTML = '';
     var sc = el('div', 'scroll'); v.appendChild(sc);
     var n = Object.keys(STATE.saved).filter(function (k) { return STATE.saved[k].cat !== '0'; }).length;
     sc.appendChild(el('div', 'head', '<h1>保存</h1><p>' + (items.length ? items.length + ' 件（7 日分のブリーフにある物）' : '保存した物') + (n > items.length ? '・古い物を含め全部で ' + n + ' 件' : '') + '</p>'));
-    if (!items.length) { sc.appendChild(el('div', 'empty', svg('saved') + '<b>まだありません</b><span>スライドの「保存」を押すか，右へ払うとここに入ります</span>')); return; }
+    setNote(v, note);
+    if (!items.length) { sc.appendChild(el('div', 'empty', svg('saved') + '<b>' + (note ? '読めた分にはありません' : 'まだありません') + '</b><span>スライドの「保存」を押すか，右へ払うとここに入ります</span>')); return; }
     cardList(sc, items, function (i) { openReader({ items: items, own: '', nres: 0, start: i, title: '保存した物' }); });
   };
   function refreshSavedBadge() { setBadge('saved', Object.keys(STATE.saved).filter(function (k) { return STATE.saved[k].cat !== '0'; }).length || ''); if (cur === 'saved') { views.saved._k = ''; RENDER.saved(views.saved); } }
@@ -618,7 +637,7 @@
 
     sec('ほか');
     var ln = el('div', 'links');
-    ln.innerHTML = '<a href="/digest/classic">前の画面で開く<small>↗</small></a>';
+    ln.innerHTML = '<a href="/timelog">時間の記録<small>毎日の表と診断</small></a><a href="/digest/classic">前の画面で開く<small>↗</small></a>';
     var rb = el('button', '', '中身を取り直す<small>控えを消して読み直す</small>'); rb.type = 'button';
     rb.onclick = function () { if (window.caches) caches.delete(CK).then(function () { location.reload(); }); else location.reload(); };
     ln.appendChild(rb); w.appendChild(ln);
@@ -648,31 +667,61 @@
   // ---------------------------------------------------------------- 読み込み
   function loadPage(d) {
     return getJSON(API.page(d)).then(function (j) {
-      var p = parse(j); PAGES[d] = p; cachePut('page-' + d, { day: j.day, html: j.html, fallback: j.fallback }); return p;
+      var p = parse(j); PAGES[d] = p; delete PAGE_ERR[d]; cachePut('page-' + d, { day: j.day, html: j.html, fallback: j.fallback });
+      // 圏外では service worker が控えを 200 で返す。サーバーは 3 時間より古い入口を出さない（lib/digest.ts の inboxIsFresh）ので、それより古い時も控え
+      if (d === 'inbox') { INBOX_BAD = navigator.onLine === false || (p.day === 'inbox' && Date.now() - madeAt(p) > 190 * 60e3) ? 'old' : ''; setNote(views.home, homeNote()); }
+      return p;
+    }).catch(function (e) {
+      PAGE_ERR[d] = 1;
+      if (d === 'inbox') { INBOX_BAD = e && e.auth ? 'auth' : 'old'; setNote(views.home, homeNote()); }
+      throw e;
     });
   }
-  var DAYS_AT = 0, daysP = null;
+  var PAGE_ERR = {}, INBOX_BAD = ''; // INBOX_BAD：'auth'＝ログイン切れ、'old'＝新しい中身を読めていない、''＝読めた（まだ読んでいない時も）
+  function madeAt(p) { return Date.parse((p.made || '') + ':00+09:00'); } // 時刻が無ければ NaN
+  function homeNote() {
+    var p = PAGES.inbox; if (!p) return '';
+    var at = (isNaN(madeAt(p)) ? md(p.own) : md(p.made.slice(0, 10)) + ' ' + p.made.slice(11).replace(/^0/, '')) + ' の分';
+    if (INBOX_BAD) return (INBOX_BAD === 'auth' ? 'ログインが切れています' : '新しい中身を読めていません') + '（' + at + '）';
+    return p.fallback ? '溜まった分が届いていないので，' + md(p.own) + ' のブリーフです' : '';
+  }
+  var DAYS_AT = 0, DAYS_ERR = null, DAYS_OK = false, daysP = null, daysGen = 0;
+  function daysNote() {
+    if (DAYS_ERR) return DAYS_ERR.auth ? 'ログインが切れています' : '新しい一覧を読めていません';
+    return DAYS.some(function (d) { return PAGE_ERR[d] && !PAGES[d]; }) ? '読み込めなかった日があります' : '';
+  }
+  // 一覧といちばん新しい日まで読んだら終わり、残りの日は裏で読み続ける。返すのは、そこまで読めたかどうか
   function loadDays(force) {
-    if (daysP && !force && Date.now() - DAYS_AT < 5 * 60e3) return daysP;
+    if (daysP && !force && Date.now() - DAYS_AT < (DAYS_ERR ? 30e3 : 5 * 60e3)) return daysP;
     DAYS_AT = Date.now();
+    var gen = ++daysGen; // 読み直しが始まったら、前の回の残りは読まない
     daysP = getJSON(API.days).then(function (j) {
+      if (gen !== daysGen) return true;
       DAYS = (j.days || []).filter(function (d) { return DAY_RE.test(d); }); cachePut('days', DAYS);
-      rerender('days');
-      // 新しい日から順に読む（一度に 2 本まで）
-      var q = DAYS.slice(), run = function () { var d = q.shift(); if (!d) return Promise.resolve(); return loadPage(d).catch(function () {}).then(function () { rerender('days'); rerender('saved'); rerender('tried'); return run(); }); };
-      return Promise.all([run(), run()]);
-    }).catch(function () {});
+      DAYS_ERR = null; DAYS_OK = true;
+      rerender('days'); rerender('saved');
+      var q = DAYS.slice();
+      var one = function (d) { return loadPage(d).then(function () { return true; }, function () { return false; }).then(function (ok) { rerender('days'); rerender('saved'); rerender('tried'); return ok; }); };
+      var run = function () { if (gen !== daysGen || !q.length) return; one(q.shift()).then(run); };
+      if (!q.length) return true;
+      return one(q.shift()).then(function (ok) { run(); run(); return ok; }); // 残りは新しい日から順に、一度に 2 本まで
+    }).catch(function (e) {
+      if (gen !== daysGen) return false;
+      DAYS_ERR = e || {}; DAYS_AT = Date.now();
+      rerender('days'); rerender('saved');
+      return false;
+    });
     return daysP;
   }
   function rerender(id) { if (cur === id && !reader) RENDER[id](views[id]); }
   function loadState() {
     return Promise.all([getJSON(API.saved), getJSON(API.trial)]).then(function (v) {
-      STATE.saved = v[0] || {}; STATE.trial = v[1] || {}; cachePut('state', STATE); paintActs(document); refreshSavedBadge();
-    }).catch(function () {});
+      STATE.saved = v[0] || {}; STATE.trial = v[1] || {}; cachePut('state', STATE); paintActs(document); refreshSavedBadge(); return true;
+    }).catch(function () { return false; });
   }
   function refreshAll() {
     return Promise.all([loadPage('inbox').then(function () { homeKey = ''; rerender('home'); views.tried._k = ''; rerender('tried'); }), loadState(), loadDays(true)])
-      .then(function () { toast('新しくしました'); }, function (e) { toast(e && e.auth ? 'ログインが切れたようです．開き直してください' : '読み込めませんでした'); });
+      .then(function (r) { toast(INBOX_BAD ? '新しい中身を読めませんでした' : r[1] && r[2] ? '新しくしました' : '一部を読み込めませんでした'); }, function (e) { toast(e && e.auth ? 'ログインが切れたようです．開き直してください' : '読み込めませんでした'); });
   }
 
   function boot() {

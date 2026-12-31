@@ -16,6 +16,7 @@ const withSerwist = withSerwistInit({
 });
 
 /** @type {import('next').NextConfig} */
-const nextConfig = {};
+// 画像の変換は使っていない。外の画像を中継しうる受け口（/_next/image）を閉じておく
+const nextConfig = { images: { unoptimized: true } };
 
 export default withSerwist(nextConfig);

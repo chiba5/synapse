@@ -102,6 +102,10 @@ button{font:inherit;color:inherit}
 .topbar .bar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width calc(.45s * var(--k)) var(--ease)}
 .topbar .count{font:700 calc(13px * var(--fs))/1 var(--fn);color:var(--ink2);font-variant-numeric:tabular-nums;min-width:4.5em;text-align:right}
 .topbar .back{pointer-events:auto}
+/* 古い中身・読み込みの失敗を知らせる 1 行（送る画面では上の帯とスライドの間の余白に置き、中身を動かさない） */
+.stat{margin:4px 0 0;font:600 calc(12px * var(--fs))/1.3 var(--fb);color:var(--acc)}
+.head .stat{color:var(--acc)}
+.topbar .stat{position:absolute;left:16px;right:16px;top:calc(100% - 7px);margin:0;font-size:11.5px;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* スライドが画面に入った時に、上から順にふわっと出す */
 .rv{opacity:1}
@@ -356,6 +360,7 @@ ol.pts li::before{content:counter(n);position:absolute;left:0;top:.18em;width:24
 
   /* 1 枚ずつ送る画面：中身を中央の幅に収める */
   .topbar{padding:18px max(32px,calc((100% - 1280px) / 2)) 10px}
+  .topbar .stat{left:max(32px,calc((100% - 1280px) / 2));font-size:13px;line-height:18px}
   .feed>section{padding:72px max(40px,calc((100% - 1280px) / 2)) 32px}
   .feed>section.solo>.txt,.feed>section:not(:has(>.media,>.fig,>.strip))>.txt{width:100%;max-width:860px;margin-inline:auto}
 }
