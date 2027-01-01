@@ -194,7 +194,7 @@ describe('読み込みと、古い中身・失敗の知らせ', () => {
     let auth = false;
     const t = setup((p) => { if (auth) throw { auth: true }; return p === 'page/inbox' ? inbox('', { day: '2026-12-24', own: '2026-12-24', fallback: true }) : ok(p); });
     await t.loadPage('inbox');
-    expect(t.lines.home).toBe('溜まった分が届いていないので，12/24 のブリーフです');
+    expect(t.lines.home).toBe('まだ見ていない分が届いていないので，12/24 のブリーフです');
     auth = true; await t.loadPage('inbox').catch(() => {});
     expect(t.lines.home).toBe('ログインが切れています（12/24 の分）');
   });

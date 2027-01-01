@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-this-alias, @typescript-eslint/no-unused-vars -- ビルドを通さない素の ES5（var self = this・catch (e) を使う） */
 /* Synapse Digest の器（2026-12-05）
-   - 下のタブ：ホーム（溜まった分）／試した物／日ごと／保存／設定
+   - 下のタブ：ホーム（まだ見ていない分）／試した物／日ごと／保存／設定
    - 中身は /api/digest/page/<inbox|YYYY-MM-DD> の HTML（retool の briefing.py・inbox.py が作る）を DOMParser で読み、section を描き直す
    - 見た印・保存・興味なし・試すは、retool の briefing.JS と同じ形で /api/digest/* に送る（brief_seen は day・ids・max・of）
    - 入口で見たスライドは localStorage 'inbox-seen' に 3 時間覚え、次に開いた時は外す（inbox.py の SEEN_JS と同じ）
@@ -274,6 +274,7 @@
       v.addEventListener('loadeddata', ok); v.addEventListener('error', ok); setTimeout(ok, 2500);
       var b = v.parentNode.querySelector('.snd');
       var loud = function () { if (v.muted) { v.muted = false; v.controls = true; if (b) b.classList.add('off'); buzz(6); var p = v.play(); if (p && p.catch) p.catch(function () {}); } };
+      if (v.closest('.wall')) return; // 表紙の壁は、押すとその 1 枚へ飛ぶ（Feed）
       v.addEventListener('click', loud); if (b) b.addEventListener('click', loud);
     });
     if (it.key && S.swipe) { s.appendChild(el('div', 'swipe-hint l', svg('saved'))); s.appendChild(el('div', 'swipe-hint r', svg('x'))); }
@@ -297,15 +298,15 @@
     var timers = this.timers = new Map(); // スライド → 1.5 秒の待ち（1 枚に 1 本だけ）
     this.io = new IntersectionObserver(function (es) {
       es.forEach(function (e) {
-        var s = e.target, it = s._it, v = s.querySelector('video');
+        var s = e.target, it = s._it, vs = $$('video', s); // 表紙の壁は 12 本を同時に流す
         if (e.isIntersecting && e.intersectionRatio >= 0.6) {
           s.classList.add('in');
           var i = secs.indexOf(s); self.setIdx(i);
-          if (v) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+          vs.forEach(function (v) { var p = v.play(); if (p && p.catch) p.catch(function () {}); });
           if (opts.inbox) rememberLocal(it);
           if (!timers.has(s)) timers.set(s, setTimeout(function () { tracker.mark(it, it.i + 1); }, 1500));
         } else {
-          if (v && !v.paused) v.pause();
+          vs.forEach(function (v) { if (!v.paused) v.pause(); });
           clearTimeout(timers.get(s)); timers.delete(s);
           if (!e.isIntersecting) s.classList.remove('in');
         }
@@ -314,6 +315,13 @@
     secs.forEach(function (s) { self.io.observe(s); });
     this.setIdx(0);
     if (opts.start) requestAnimationFrame(function () { f.scrollTop = secs[opts.start] ? secs[opts.start].offsetTop : 0; });
+    // 表紙の壁のタイル：data-go="<日>#<sid>"（日ごとのページは sid だけ）の 1 枚へ
+    if (f.addEventListener) f.addEventListener('click', function (e) {
+      var t = e.target.closest && e.target.closest('.tile'); if (!t) return;
+      var g = t.dataset.go || '', k = g.indexOf('#'), d = k < 0 ? '' : g.slice(0, k), sid = g.slice(k + 1);
+      var to = secs.filter(function (s) { return s._it.sid === sid && (!d || s._it.day === d); })[0];
+      if (to) { buzz(5); f.scrollTo({ top: to.offsetTop, behavior: 'auto' }); }
+    });
     if (S.swipe) swipeable(f);
     pullToRefresh(f, host, opts.refresh);
   }
@@ -495,7 +503,7 @@
     if (homeFeed) { homeFeed.destroy(); homeFeed = null; }
     v.innerHTML = '';
     var items = research(p); if (p.day === 'inbox') items = freshInbox(items);
-    var title = p.day === 'inbox' ? '溜まった分' : md(p.own) + ' のブリーフ';
+    var title = p.day === 'inbox' ? 'まだ見ていない分' : md(p.own) + ' のブリーフ';
     setBadge('home', items.filter(function (x) { return x.kind !== 'cover' && x.kind !== 'end'; }).length);
     if (!items.length) { v.innerHTML = '<div class="scroll"><div class="empty">' + svg('check') + '<b>全部見ました</b><span>新しい物は毎朝 6 時に届きます</span></div></div>'; setNote(v, homeNote()); return; }
     if (S.home === 'swipe') {
@@ -543,7 +551,7 @@
     if (!DAYS.length && DAYS_ERR) { errorBox(v, DAYS_ERR, function () { DAYS_ERR = null; loadDays(true); RENDER.days(v); }); return; }
     v.innerHTML = '';
     var sc = el('div', 'scroll'); v.appendChild(sc);
-    sc.appendChild(el('div', 'head', '<h1>日ごと</h1><p>毎朝のブリーフ．7 日分残ります</p>'));
+    sc.appendChild(el('div', 'head', '<h1>日ごと</h1><p>その朝に届いた分だけ．ホームには，ここからまだ見ていない物が集まります</p>'));
     setNote(v, note);
     if (!DAYS.length && DAYS_OK) { sc.appendChild(el('div', 'empty', svg('days') + '<b>まだありません</b><span>毎朝のブリーフがここに並びます</span>')); return; }
     if (!DAYS.length) { var l0 = el('div', 'list'); for (var j = 0; j < 4; j++) l0.appendChild(el('div', 'sk tall')); sc.appendChild(l0); return; }
@@ -552,7 +560,7 @@
       var p = PAGES[d], b = el('button', 'day' + (d === today ? ' today' : '')); b.type = 'button'; b.style.setProperty('--i', i);
       var dt = new Date(d + 'T12:00:00Z'), ago = daysAgo(d, today), rel = ago <= 0 ? '今日' : ago === 1 ? '昨日' : ago + ' 日前';
       var cover = p ? p.items.filter(function (x) { return x.kind === 'cover'; })[0] : null;
-      var lines = cover ? $$('.pts li', cover.el).slice(0, 3).map(txt) : [];
+      var lines = cover ? $$('.pts li,.tile b', cover.el).slice(0, 3).map(txt) : [];
       var pics = p ? p.items.filter(function (x) { return x.poster; }).slice(0, 3).map(function (x) { return '<i style="background-image:url(&quot;' + esc(x.poster) + '&quot;)"></i>'; }).join('') : '';
       b.innerHTML = '<div class="dt"><b>' + md(d) + '</b><span>' + WEEK[dt.getUTCDay()] + ' · ' + WEEK_JA[dt.getUTCDay()] + '曜</span><em>' + rel + '</em></div>' +
         (lines.length ? '<ol>' + lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : (p ? '' : '<ol><li>' + (PAGE_ERR[d] ? '読み込めませんでした．押すと読み直します' : '読み込み中…') + '</li></ol>')) +
@@ -683,7 +691,7 @@
     var p = PAGES.inbox; if (!p) return '';
     var at = (isNaN(madeAt(p)) ? md(p.own) : md(p.made.slice(0, 10)) + ' ' + p.made.slice(11).replace(/^0/, '')) + ' の分';
     if (INBOX_BAD) return (INBOX_BAD === 'auth' ? 'ログインが切れています' : '新しい中身を読めていません') + '（' + at + '）';
-    return p.fallback ? '溜まった分が届いていないので，' + md(p.own) + ' のブリーフです' : '';
+    return p.fallback ? 'まだ見ていない分が届いていないので，' + md(p.own) + ' のブリーフです' : '';
   }
   var DAYS_AT = 0, DAYS_ERR = null, DAYS_OK = false, daysP = null, daysGen = 0;
   function daysNote() {
